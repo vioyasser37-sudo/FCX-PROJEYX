@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Block Blast</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  :root{
+    --bg1:#2b1055;--bg2:#7597de;--panel:rgba(255,255,255,.12);--panel2:rgba(20,16,60,.55);
+    --text:#fff;--muted:#cfd6ff;--accent:#ffb703;--accent2:#fb8500;--green:#38b000;--red:#ef476f;
+    --cell:min(11.2vw,52px);
+  }
+  html,body{height:100%;overscroll-behavior:none}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+    background:linear-gradient(165deg,var(--bg1) 0%,#4a2a8a 45%,var(--bg2) 130%);
+    overflow:hidden;touch-action:none;
+  }
+  /* decorative floating squares (CSS shapes, no emoji) */
+  .deco{position:fixed;border-radius:22%;opacity:.16;pointer-events:none;animation:float 9s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translateY(0) rotate(8deg)}50%{transform:translateY(-26px) rotate(20deg)}}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;
+    padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));overflow-y:auto}
+  .screen.active{display:flex}
+  svg.icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  svg.icon.fill{fill:currentColor;stroke:none}
+
+  /* ---------- MENU ---------- */
+  #menu{justify-content:center;gap:14px;text-align:center}
+  .logo-blocks{display:grid;grid-template-columns:repeat(3,34px);gap:5px;margin-bottom:2px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4))}
+  .logo-blocks i{width:34px;height:34px;border-radius:8px;display:block;box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),inset 0 4px 0 rgba(255,255,255,.35)}
+  h1.logo{font-size:clamp(44px,13vw,64px);font-weight:900;letter-spacing:1px;line-height:.98;
+    text-shadow:0 4px 0 #1d0a3d,0 10px 24px rgba(0,0,0,.45)}
+  h1.logo .a{color:#ffd60a} h1.logo .b{color:#4cc9f0}
+  .tagline{color:var(--muted);font-size:15px;margin-bottom:8px}
+  .best-chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid rgba(255,255,255,.25);
+    padding:8px 18px;border-radius:999px;font-weight:700;font-size:16px}
+  .best-chip svg{color:var(--accent)}
+  .menu-btns{display:flex;flex-direction:column;gap:12px;width:min(320px,86vw);margin-top:10px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;border:none;cursor:pointer;
+    font:inherit;font-weight:800;font-size:19px;color:#fff;padding:16px 20px;border-radius:18px;
+    box-shadow:0 6px 0 rgba(0,0,0,.28),0 12px 22px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+  .btn.play{background:linear-gradient(180deg,#ffb703,#fb8500);font-size:24px;padding:19px 20px;color:#3a1c00}
+  .btn.blue{background:linear-gradient(180deg,#4361ee,#3a0ca3)}
+  .btn.purple{background:linear-gradient(180deg,#9d4edd,#5a189a)}
+  .btn.green{background:linear-gradient(180deg,#57cc04,#2b9348)}
+  .btn.ghost{background:var(--panel);box-shadow:none;border:1px solid rgba(255,255,255,.3)}
+  .btn.small{font-size:16px;padding:12px 16px;border-radius:14px}
+
+  /* ---------- SUB PAGES ---------- */
+  .page{justify-content:flex-start}
+  .page-head{width:min(440px,100%);display:flex;align-items:center;gap:12px;margin:6px 0 18px}
+  .page-head h2{font-size:28px;font-weight:900}
+  .icon-btn{width:46px;height:46px;border-radius:14px;border:1px solid rgba(255,255,255,.3);
+    background:var(--panel);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .icon-btn:active{transform:scale(.94)}
+  .card{width:min(440px,100%);background:var(--panel2);border:1px solid rgba(255,255,255,.18);
+    border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}
+  .rule{display:flex;gap:14px;align-items:flex-start;text-align:left}
+  .rule .ric{width:44px;height:44px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+  .rule h3{font-size:17px;margin-bottom:3px}
+  .rule p{color:var(--muted);font-size:14.5px;line-height:1.45}
+  .setting-row{display:flex;align-items:center;gap:14px}
+  .setting-row .ric{width:44px;height:44px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+  .setting-row .lbl{flex:1;text-align:left}
+  .setting-row .lbl h3{font-size:17px}
+  .setting-row .lbl p{color:var(--muted);font-size:13.5px}
+  .switch{width:58px;height:32px;border-radius:999px;background:rgba(255,255,255,.22);border:none;cursor:pointer;position:relative;flex:none;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .switch.on{background:var(--green)} .switch.on::after{left:29px}
+
+  /* ---------- GAME ---------- */
+  #game{justify-content:flex-start;gap:10px}
+  .hud{width:min(96vw,calc(var(--cell)*8 + 20px));display:flex;align-items:center;gap:10px}
+  .hud .spacer{flex:1}
+  .score-box{background:var(--panel2);border:1px solid rgba(255,255,255,.18);border-radius:14px;
+    padding:6px 16px;text-align:center;min-width:104px}
+  .score-box .cap{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:700;display:flex;gap:5px;align-items:center;justify-content:center}
+  .score-box .cap svg{width:13px;height:13px}
+  .score-box .val{font-size:26px;font-weight:900;line-height:1.1}
+  #combo{height:26px;font-weight:900;font-size:19px;color:#ffd60a;text-shadow:0 2px 8px rgba(0,0,0,.5);
+    display:flex;align-items:center;gap:6px;opacity:0;transform:scale(.7);transition:all .18s}
+  #combo.show{opacity:1;transform:scale(1)}
+  #board-wrap{position:relative;background:rgba(15,10,45,.72);border:1px solid rgba(255,255,255,.16);
+    border-radius:18px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.08)}
+  #board{display:grid;grid-template-columns:repeat(8,var(--cell));grid-template-rows:repeat(8,var(--cell));gap:3px}
+  .cell{border-radius:18%;background:rgba(255,255,255,.07);box-shadow:inset 0 2px 5px rgba(0,0,0,.35)}
+  .cell.filled{box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),inset 0 3px 0 rgba(255,255,255,.4),0 2px 4px rgba(0,0,0,.3)}
+  .cell.preview-ok{outline:3px solid rgba(255,255,255,.95);outline-offset:-3px;filter:brightness(1.25)}
+  .cell.preview-bad{outline:3px solid var(--red);outline-offset:-3px;background:rgba(239,71,111,.35)}
+  .cell.will-clear{filter:brightness(1.55) saturate(1.3)}
+  .cell.clearing{animation:pop .34s ease forwards}
+  .cell.placed{animation:land .16s ease}
+  @keyframes pop{40%{transform:scale(1.18);filter:brightness(1.9)}100%{transform:scale(0);opacity:0}}
+  @keyframes land{0%{transform:scale(1.22)}100%{transform:scale(1)}}
+  #tray{width:min(96vw,calc(var(--cell)*8 + 20px));display:flex;justify-content:space-around;align-items:center;
+    min-height:calc(var(--cell)*2.6);background:rgba(15,10,45,.45);border:1px solid rgba(255,255,255,.12);
+    border-radius:18px;padding:12px 6px}
+  .tray-slot{flex:1;display:flex;align-items:center;justify-content:center;min-height:calc(var(--cell)*2.2)}
+  .piece{display:grid;gap:3px;cursor:grab;touch-action:none;padding:6px}
+  .piece .blk{border-radius:20%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 3px 0 rgba(255,255,255,.4),0 2px 4px rgba(0,0,0,.3)}
+  .piece .blk.empty{background:transparent;box-shadow:none}
+  .piece.no-fit{opacity:.32;filter:grayscale(.7)}
+  .piece.drag-src{opacity:.18}
+  #drag-layer{position:fixed;inset:0;pointer-events:none;z-index:60}
+  #drag-layer .piece{position:absolute;cursor:grabbing;filter:drop-shadow(0 14px 16px rgba(0,0,0,.5))}
+  .float-score{position:absolute;font-weight:900;font-size:24px;color:#ffd60a;pointer-events:none;z-index:5;
+    text-shadow:0 2px 6px rgba(0,0,0,.6);animation:rise .9s ease forwards;transform:translate(-50%,-50%)}
+  @keyframes rise{to{transform:translate(-50%,-190%);opacity:0}}
+
+  /* ---------- OVERLAYS ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(12,6,35,.72);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  .overlay.active{display:flex}
+  .dialog{background:linear-gradient(170deg,#3a1c71,#1d0a3d);border:1px solid rgba(255,255,255,.22);
+    border-radius:26px;padding:28px 24px;width:min(360px,92vw);text-align:center;
+    display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);animation:dlg .25s ease}
+  @keyframes dlg{from{transform:scale(.85);opacity:0}}
+  .dialog .big-ic{width:72px;height:72px;margin:0 auto;border-radius:22px;display:flex;align-items:center;justify-content:center;color:#fff}
+  .dialog .big-ic svg{width:38px;height:38px}
+  .dialog h2{font-size:30px;font-weight:900}
+  .dialog .final{font-size:17px;color:var(--muted)}
+  .dialog .final b{color:#ffd60a;font-size:34px;display:block;line-height:1.15}
+  .newbest{display:none;align-items:center;justify-content:center;gap:7px;color:#ffd60a;font-weight:800}
+  .newbest.show{display:flex}
+  .dialog .btn{width:100%}
+</style>
+</head>
+<body>
+<div class="deco" style="width:70px;height:70px;background:#ef476f;top:6%;left:5%"></div>
+<div class="deco" style="width:46px;height:46px;background:#ffd60a;top:14%;right:8%;animation-delay:-3s"></div>
+<div class="deco" style="width:56px;height:56px;background:#06d6a0;bottom:10%;left:9%;animation-delay:-5s"></div>
+<div class="deco" style="width:38px;height:38px;background:#4cc9f0;bottom:18%;right:6%;animation-delay:-1.5s"></div>
+
+<!-- ============ MENU ============ -->
+<section id="menu" class="screen active">
+  <div class="logo-blocks" id="logo-blocks"></div>
+  <h1 class="logo"><span class="a">BLOCK</span><br><span class="b">BLAST</span></h1>
+  <p class="tagline">Susun blok, ledakkan baris, kejar skor tertinggi!</p>
+  <div class="best-chip">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg>
+    <span>Skor Tertinggi: <span id="menu-best">0</span></span>
+  </div>
+  <nav class="menu-btns">
+    <button class="btn play" id="btn-play">
+      <svg class="icon fill" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg> Main
+    </button>
+    <button class="btn blue" id="btn-how">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.6V14"/><circle cx="12" cy="17.2" r=".4" fill="currentColor"/></svg> Cara Bermain
+    </button>
+    <button class="btn purple" id="btn-settings">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg> Pengaturan
+    </button>
+  </nav>
+</section>
+
+<!-- ============ CARA BERMAIN ============ -->
+<section id="how" class="screen page">
+  <div class="page-head">
+    <button class="icon-btn" data-back aria-label="Kembali"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Cara Bermain</h2>
+  </div>
+  <div class="card">
+    <div class="rule">
+      <div class="ric" style="background:linear-gradient(180deg,#4361ee,#3a0ca3)"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11.5V6a1.8 1.8 0 0 1 3.6 0v4.5l4.6 1.6c.9.3 1.4 1.2 1.2 2.1l-.8 3.6A4 4 0 0 1 13.7 21h-1.9a5 5 0 0 1-4-2L4.6 14a1.9 1.9 0 0 1 2.9-2.3L9 13.2z"/></svg></div>
+      <div><h3>Seret dan Letakkan</h3><p>Seret salah satu dari 3 potongan blok di bawah ke papan 8x8. Lepaskan untuk meletakkannya di posisi yang ditandai.</p></div>
+    </div>
+    <div class="rule">
+      <div class="ric" style="background:linear-gradient(180deg,#ef476f,#c9184a)"><svg class="icon" viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></div>
+      <div><h3>Ledakkan Baris dan Kolom</h3><p>Baris atau kolom yang terisi penuh akan meledak dan hilang, memberi ruang untuk blok berikutnya.</p></div>
+    </div>
+    <div class="rule">
+      <div class="ric" style="background:linear-gradient(180deg,#ffb703,#fb8500)"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></div>
+      <div><h3>Combo Beruntun</h3><p>Meledakkan blok beberapa giliran berturut-turut menaikkan combo dan melipatgandakan poinmu.</p></div>
+    </div>
+    <div class="rule">
+      <div class="ric" style="background:linear-gradient(180deg,#06d6a0,#049a72)"><svg class="icon" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></div>
+      <div><h3>Jangan Sampai Penuh</h3><p>Permainan berakhir jika tidak ada potongan tersisa yang muat di papan. Rencanakan penempatanmu!</p></div>
+    </div>
+  </div>
+  <div style="height:16px"></div>
+  <button class="btn play" id="btn-how-play" style="width:min(320px,86vw)">
+    <svg class="icon fill" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg> Mulai Main
+  </button>
+</section>
+
+<!-- ============ PENGATURAN ============ -->
+<section id="settings" class="screen page">
+  <div class="page-head">
+    <button class="icon-btn" data-back aria-label="Kembali"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Pengaturan</h2>
+  </div>
+  <div class="card">
+    <div class="setting-row">
+      <div class="ric" style="background:linear-gradient(180deg,#4361ee,#3a0ca3)"><svg class="icon" viewBox="0 0 24 24"><path d="M11 5L6.5 9H3v6h3.5L11 19z"/><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10"/></svg></div>
+      <div class="lbl"><h3>Suara</h3><p>Efek suara saat bermain</p></div>
+      <button class="switch" id="sw-sound" aria-label="Suara"></button>
+    </div>
+    <div class="setting-row">
+      <div class="ric" style="background:linear-gradient(180deg,#9d4edd,#5a189a)"><svg class="icon" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M3.5 8v8M20.5 8v8"/></svg></div>
+      <div class="lbl"><h3>Getaran</h3><p>Getar saat blok meledak</p></div>
+      <button class="switch" id="sw-vibrate" aria-label="Getaran"></button>
+    </div>
+    <div class="setting-row">
+      <div class="ric" style="background:linear-gradient(180deg,#ef476f,#c9184a)"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></div>
+      <div class="lbl"><h3>Skor Tertinggi</h3><p>Hapus rekor skor tersimpan</p></div>
+      <button class="btn small ghost" id="btn-reset-best">Hapus</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="game" class="screen">
+  <div class="hud">
+    <button class="icon-btn" id="btn-home" aria-label="Menu utama"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg></button>
+    <div class="spacer"></div>
+    <div class="score-box">
+      <div class="cap"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>SKOR</div>
+      <div class="val" id="score">0</div>
+    </div>
+    <div class="score-box">
+      <div class="cap"><svg class="icon" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg>TERBAIK</div>
+      <div class="val" id="best">0</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btn-pause" aria-label="Jeda"><svg class="icon fill" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg></button>
+  </div>
+  <div id="combo"><svg class="icon fill" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg><span id="combo-txt"></span></div>
+  <div id="board-wrap"><div id="board"></div></div>
+  <div id="tray"></div>
+</section>
+
+<!-- ============ JEDA ============ -->
+<div class="overlay" id="pause-overlay">
+  <div class="dialog">
+    <div class="big-ic" style="background:linear-gradient(180deg,#4361ee,#3a0ca3)"><svg class="icon fill" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg></div>
+    <h2>Jeda</h2>
+    <button class="btn green" id="btn-resume"><svg class="icon fill" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg> Lanjutkan</button>
+    <button class="btn blue" id="btn-restart"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></svg> Ulangi Permainan</button>
+    <button class="btn ghost" id="btn-pause-home"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg> Menu Utama</button>
+  </div>
+</div>
+
+<!-- ============ GAME OVER ============ -->
+<div class="overlay" id="over-overlay">
+  <div class="dialog">
+    <div class="big-ic" style="background:linear-gradient(180deg,#ffb703,#fb8500);color:#3a1c00"><svg class="icon" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg></div>
+    <h2>Permainan Selesai</h2>
+    <div class="newbest" id="newbest"><svg class="icon fill" viewBox="0 0 24 24" style="width:19px;height:19px"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg> Rekor Baru!</div>
+    <p class="final">Skor Akhir<b id="final-score">0</b><span id="final-best"></span></p>
+    <button class="btn play" id="btn-again"><svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></svg> Main Lagi</button>
+    <button class="btn ghost" id="btn-over-home"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg> Menu Utama</button>
+  </div>
+</div>
+
+<div id="drag-layer"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const COLORS=["#ef476f","#ffd60a","#06d6a0","#4cc9f0","#9d4edd","#fb8500","#4361ee","#ff5d8f"];
+/* logo mini blocks */
+(function(){const pat=[0,1,3, 2,4,5, 6,7,1];$("logo-blocks").innerHTML=pat.map(c=>'<i style="background:'+COLORS[c]+'"></i>').join("");})();
+
+/* ---------- settings & best ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let best=store.get("bb_best",0);
+let settings=Object.assign({sound:true,vibrate:true},store.get("bb_settings",{}));
+function refreshBest(){$("menu-best").textContent=best;$("best").textContent=best;}
+function refreshSwitches(){$("sw-sound").classList.toggle("on",settings.sound);$("sw-vibrate").classList.toggle("on",settings.vibrate);}
+refreshBest();refreshSwitches();
+$("sw-sound").onclick=()=>{settings.sound=!settings.sound;store.set("bb_settings",settings);refreshSwitches();beep(660,.07);};
+$("sw-vibrate").onclick=()=>{settings.vibrate=!settings.vibrate;store.set("bb_settings",settings);refreshSwitches();buzz(40);};
+$("btn-reset-best").onclick=()=>{best=0;store.set("bb_best",0);refreshBest();beep(330,.1);};
+
+/* ---------- sound & vibration ---------- */
+let AC=null;
+function beep(freq,dur,type,delay,vol){
+  if(!settings.sound)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==="suspended")AC.resume();
+    const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||"sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.14,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.02);
+  }catch(e){}
+}
+function buzz(ms){if(settings.vibrate&&navigator.vibrate)navigator.vibrate(ms);}
+
+/* ---------- navigation ---------- */
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));}
+$("btn-how").onclick=()=>{beep(520,.06);show("how");};
+$("btn-settings").onclick=()=>{beep(520,.06);show("settings");};
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{beep(440,.06);refreshBest();show("menu");});
+$("btn-play").onclick=()=>startGame();
+$("btn-how-play").onclick=()=>startGame();
+function goHome(){hideOverlays();refreshBest();show("menu");}
+$("btn-home").onclick=()=>{beep(440,.06);goHome();};
+$("btn-pause-home").onclick=goHome;
+$("btn-over-home").onclick=goHome;
+$("btn-pause").onclick=()=>{if(!over){beep(440,.06);$("pause-overlay").classList.add("active");}};
+$("btn-resume").onclick=()=>{beep(660,.06);hideOverlays();};
+$("btn-restart").onclick=()=>startGame();
+$("btn-again").onclick=()=>startGame();
+function hideOverlays(){document.querySelectorAll(".overlay").forEach(o=>o.classList.remove("active"));}
+
+/* ---------- pieces ---------- */
+const SHAPES=[
+ [[0,0]],
+ [[0,0],[1,0]],[[0,0],[0,1]],
+ [[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],
+ [[0,0],[1,0],[2,0],[3,0]],[[0,0],[0,1],[0,2],[0,3]],
+ [[0,0],[1,0],[2,0],[3,0],[4,0]],[[0,0],[0,1],[0,2],[0,3],[0,4]],
+ [[0,0],[1,0],[0,1],[1,1]],                       /* 2x2 */
+ [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]], /* 3x3 */
+ [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]],           /* 3x2 */
+ [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],           /* 2x3 */
+ [[0,0],[1,0],[0,1]],[[0,0],[1,0],[1,1]],[[0,1],[1,0],[1,1]],[[0,0],[0,1],[1,1]], /* corner 2 */
+ [[0,0],[1,0],[2,0],[0,1]],[[0,0],[1,0],[2,0],[2,1]],
+ [[0,0],[0,1],[0,2],[1,2]],[[1,0],[1,1],[0,2],[1,2]],
+ [[0,0],[0,1],[1,1],[2,1]],[[2,0],[0,1],[1,1],[2,1]], /* L 3 */
+ [[0,0],[1,0],[2,0],[1,1]],[[1,0],[0,1],[1,1],[2,1]],
+ [[0,0],[0,1],[1,1],[0,2]],[[1,0],[0,1],[1,1],[1,2]], /* T */
+ [[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[1,1],[2,1]],
+ [[0,0],[0,1],[1,1],[1,2]],[[1,0],[0,1],[1,1],[0,2]], /* S/Z */
+ [[0,0],[1,0],[2,0],[0,1],[0,2]],[[0,0],[1,0],[2,0],[2,1],[2,2]],
+ [[0,0],[0,1],[0,2],[1,2],[2,2]],[[2,0],[2,1],[0,2],[1,2],[2,2]] /* corner 3 */
+];
+function makePiece(){
+  const cells=SHAPES[Math.floor(Math.random()*SHAPES.length)];
+  const w=Math.max(...cells.map(c=>c[0]))+1,h=Math.max(...cells.map(c=>c[1]))+1;
+  return {cells,w,h,color:Math.floor(Math.random()*COLORS.length),used:false};
+}
+
+/* ---------- game state ---------- */
+const N=8;
+let board=[],tray=[],score=0,combo=0,over=false,busy=false;
+const boardEl=$("board"),trayEl=$("tray"),cellEls=[];
+for(let i=0;i<N*N;i++){const d=document.createElement("div");d.className="cell";boardEl.appendChild(d);cellEls.push(d);}
+const idx=(x,y)=>y*N+x;
+
+function startGame(){
+  board=new Array(N*N).fill(-1);score=0;combo=0;over=false;busy=false;
+  hideOverlays();show("game");dealTray();render();
+  beep(523,.09);beep(659,.09,"sine",.09);beep(784,.12,"sine",.18);
+}
+function dealTray(){tray=[makePiece(),makePiece(),makePiece()];}
+function canPlace(p,ox,oy){
+  return p.cells.every(([x,y])=>{const bx=ox+x,by=oy+y;
+    return bx>=0&&bx<N&&by>=0&&by<N&&board[idx(bx,by)]===-1;});
+}
+function fitsAnywhere(p){
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(canPlace(p,x,y))return true;
+  return false;
+}
+function fullLines(extra){
+  const rows=[],cols=[];
+  const filled=(x,y)=>board[idx(x,y)]!==-1||(extra&&extra.has(idx(x,y)));
+  for(let y=0;y<N;y++){let f=true;for(let x=0;x<N;x++)if(!filled(x,y)){f=false;break;}if(f)rows.push(y);}
+  for(let x=0;x<N;x++){let f=true;for(let y=0;y<N;y++)if(!filled(x,y)){f=false;break;}if(f)cols.push(x);}
+  return {rows,cols};
+}
+
+function render(preview){
+  $("score").textContent=score;refreshBest();
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const el=cellEls[idx(x,y)],v=board[idx(x,y)];
+    el.className="cell"+(v!==-1?" filled":"");
+    el.style.background=v!==-1?COLORS[v]:"";
+  }
+  if(preview){
+    const {piece,ox,oy,ok}=preview;
+    let clearSet=new Set();
+    if(ok){
+      const extra=new Set(piece.cells.map(([x,y])=>idx(ox+x,oy+y)));
+      const {rows,cols}=fullLines(extra);
+      rows.forEach(y=>{for(let x=0;x<N;x++)clearSet.add(idx(x,y));});
+      cols.forEach(x=>{for(let y=0;y<N;y++)clearSet.add(idx(x,y));});
+    }
+    piece.cells.forEach(([x,y])=>{
+      const bx=ox+x,by=oy+y;
+      if(bx<0||bx>=N||by<0||by>=N)return;
+      const el=cellEls[idx(bx,by)];
+      if(ok){el.classList.add("filled","preview-ok");el.style.background=COLORS[piece.color];}
+      else el.classList.add("preview-bad");
+    });
+    clearSet.forEach(i=>cellEls[i].classList.add("will-clear"));
+  }
+  renderTray();
+}
+function pieceEl(p,cellPx){
+  const el=document.createElement("div");el.className="piece";
+  el.style.gridTemplateColumns="repeat("+p.w+","+cellPx+"px)";
+  el.style.gridTemplateRows="repeat("+p.h+","+cellPx+"px)";
+  const set=new Set(p.cells.map(c=>c[0]+","+c[1]));
+  for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){
+    const b=document.createElement("div");
+    b.className="blk"+(set.has(x+","+y)?"":" empty");
+    if(set.has(x+","+y))b.style.background=COLORS[p.color];
+    el.appendChild(b);
+  }
+  return el;
+}
+function trayCellPx(){return Math.max(15,Math.min(24,(window.innerWidth*.96)/3/5.6));}
+function renderTray(){
+  trayEl.innerHTML="";
+  tray.forEach((p,i)=>{
+    const slot=document.createElement("div");slot.className="tray-slot";
+    if(p&&!p.used){
+      const el=pieceEl(p,trayCellPx());
+      if(!fitsAnywhere(p))el.classList.add("no-fit");
+      el.dataset.index=i;
+      el.addEventListener("pointerdown",e=>startDrag(e,i,el));
+      slot.appendChild(el);
+    }
+    trayEl.appendChild(slot);
+  });
+}
+
+/* ---------- drag & drop ---------- */
+let drag=null;
+function boardMetrics(){
+  const r=boardEl.getBoundingClientRect();
+  const gap=3,cell=(r.width-gap*(N-1))/N;
+  return {left:r.left,top:r.top,cell,step:cell+gap};
+}
+function startDrag(e,i,srcEl){
+  if(over||busy||drag)return;
+  const p=tray[i];if(!p||p.used)return;
+  e.preventDefault();
+  const {cell}=boardMetrics();
+  const srcRect=srcEl.getBoundingClientRect();
+  const grabX=Math.min(p.w-1,Math.max(0,Math.floor((e.clientX-srcRect.left)/srcRect.width*p.w)));
+  const grabY=Math.min(p.h-1,Math.max(0,Math.floor((e.clientY-srcRect.top)/srcRect.height*p.h)));
+  const ghost=pieceEl(p,cell);
+  $("drag-layer").appendChild(ghost);
+  srcEl.classList.add("drag-src");
+  drag={piece:p,index:i,ghost,srcEl,grabX,grabY,ox:-99,oy:-99,ok:false,
+        lift:e.pointerType==="touch"?cell*1.35:cell*.35};
+  beep(700,.05,"sine",0,.06);
+  moveDrag(e);
+  window.addEventListener("pointermove",moveDrag,{passive:false});
+  window.addEventListener("pointerup",endDrag,{once:true});
+  window.addEventListener("pointercancel",endDrag,{once:true});
+}
+function moveDrag(e){
+  if(!drag)return;
+  e.preventDefault();
+  const m=boardMetrics(),p=drag.piece;
+  const left=e.clientX-(drag.grabX+.5)*m.step;
+  const top=e.clientY-(drag.grabY+.5)*m.step-drag.lift;
+  drag.ghost.style.left=left+"px";drag.ghost.style.top=top+"px";
+  const ox=Math.round((left+3-m.left)/m.step),oy=Math.round((top+3-m.top)/m.step);
+  if(ox!==drag.ox||oy!==drag.oy){
+    drag.ox=ox;drag.oy=oy;
+    drag.ok=canPlace(p,ox,oy);
+    render({piece:p,ox,oy,ok:drag.ok});
+  }
+}
+function endDrag(){
+  window.removeEventListener("pointermove",moveDrag);
+  if(!drag)return;
+  const {piece:p,index,ox,oy,ok,ghost}=drag;
+  ghost.remove();drag=null;
+  if(ok)placePiece(p,index,ox,oy);
+  else{beep(220,.08,"triangle",0,.08);render();}
+}
+function placePiece(p,index,ox,oy){
+  busy=true;
+  p.cells.forEach(([x,y])=>board[idx(ox+x,oy+y)]=p.color);
+  tray[index].used=true;
+  score+=p.cells.length;
+  beep(440,.07,"triangle",0,.12);
+  render();
+  p.cells.forEach(([x,y])=>cellEls[idx(ox+x,oy+y)].classList.add("placed"));
+  const {rows,cols}=fullLines(null);
+  const lines=rows.length+cols.length;
+  if(lines>0){
+    combo++;
+    const clearSet=new Set();
+    rows.forEach(y=>{for(let x=0;x<N;x++)clearSet.add(idx(x,y));});
+    cols.forEach(x=>{for(let y=0;y<N;y++)clearSet.add(idx(x,y));});
+    const pts=clearSet.size*2*lines+ (combo>1?(combo-1)*10:0);
+    score+=pts;
+    showCombo(lines);floatScore(pts,ox+p.w/2,oy+p.h/2);
+    [523,659,784,1047].slice(0,2+lines).forEach((f,i)=>beep(f,.14,"sine",i*.07,.15));
+    buzz(lines>1?[40,40,70]:45);
+    setTimeout(()=>{
+      clearSet.forEach(i=>cellEls[i].classList.add("clearing"));
+      setTimeout(()=>{
+        clearSet.forEach(i=>board[i]=-1);
+        finishTurn();
+      },340);
+    },130);
+  }else{
+    combo=0;hideCombo();
+    finishTurn();
+  }
+}
+function finishTurn(){
+  busy=false;
+  if(tray.every(p=>p.used))dealTray();
+  render();
+  if(score>best){best=score;store.set("bb_best",best);refreshBest();}
+  const alive=tray.some(p=>!p.used&&fitsAnywhere(p));
+  if(!alive){
+    over=true;
+    beep(392,.2,"triangle",0,.14);beep(311,.2,"triangle",.2,.14);beep(262,.34,"triangle",.4,.14);
+    buzz([70,60,120]);
+    setTimeout(()=>{
+      $("final-score").textContent=score;
+      $("final-best").textContent="Skor Tertinggi: "+best;
+      $("newbest").classList.toggle("show",score>=best&&score>0);
+      $("over-overlay").classList.add("active");
+    },650);
+  }
+}
+function showCombo(lines){
+  const t=combo>1?("Combo x"+combo+"!"):(lines>1?("Ledakan "+lines+" Garis!"):"Meledak!");
+  $("combo-txt").textContent=t;
+  const c=$("combo");c.classList.remove("show");void c.offsetWidth;c.classList.add("show");
+}
+function hideCombo(){$("combo").classList.remove("show");}
+function floatScore(pts,cx,cy){
+  const m=boardMetrics(),wrap=$("board-wrap").getBoundingClientRect();
+  const el=document.createElement("div");el.className="float-score";el.textContent="+"+pts;
+  el.style.left=(m.left-wrap.left+cx*m.step)+"px";
+  el.style.top=(m.top-wrap.top+cy*m.step)+"px";
+  $("board-wrap").appendChild(el);
+  setTimeout(()=>el.remove(),920);
+}
+window.addEventListener("resize",()=>{if(!drag)renderTray();});
+document.addEventListener("contextmenu",e=>e.preventDefault());
+</script>
+</body>
+</html>
